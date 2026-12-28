@@ -20,11 +20,27 @@ customer_behaviour as
 (select cs.customer_key,
 case when lifespan >= 12 and spending > 5000 then 'VIP'
 when lifespan >= 12 and spending <= 5000 then 'Regular'
-else 'New' end as segmented
-from customer_segmentation cs)
+else 'New' end as segmented,
+cs.spending
+from customer_segmentation cs),
 
-select cb.segmented,
-count(cb.customer_key) as customer_count
+percentages as
+(select cb.segmented,
+count(cb.customer_key) as customer_count,
+sum(cb.spending) as revenue
 from customer_behaviour cb
-group by cb.segmented
-order by count(cb.customer_key) desc;
+group by cb.segmented),
+
+revenue_next as
+(select p.segmented,
+p.customer_count,
+p.revenue,
+round(cast(p.customer_count as float)/sum(p.customer_count) over() * 100, 2) as customer_percentage
+from percentages p)
+
+select rn.segmented,
+rn.customer_count,
+rn.revenue,
+rn.customer_percentage,
+round(cast(rn.revenue as float)/sum(rn.revenue) over() * 100, 2) as revenue_percentage
+from revenue_next rn
